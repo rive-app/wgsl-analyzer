@@ -1039,6 +1039,41 @@ fn parse_stmt_assignment() {
 }
 
 #[test]
+fn parse_stmt_nested_index() {
+    check_statement(
+        "let a = data[idx[0]].xyz;",
+        expect![[r#"
+            VariableStatement@0..24
+              Let@0..3 "let"
+              Whitespace@3..4 " "
+              Binding@4..6
+                Name@4..6
+                  Ident@4..5 "a"
+                  Whitespace@5..6 " "
+              Equal@6..7 "="
+              Whitespace@7..8 " "
+              FieldExpr@8..24
+                IndexExpr@8..20
+                  PathExpr@8..12
+                    NameRef@8..12
+                      Ident@8..12 "data"
+                  BracketLeft@12..13 "["
+                  IndexExpr@13..19
+                    PathExpr@13..16
+                      NameRef@13..16
+                        Ident@13..16 "idx"
+                    BracketLeft@16..17 "["
+                    Literal@17..18
+                      IntLiteral@17..18 "0"
+                    BracketRight@18..19 "]"
+                  BracketRight@19..20 "]"
+                Period@20..21 "."
+                NameRef@21..24
+                  Ident@21..24 "xyz""#]],
+    );
+}
+
+#[test]
 fn parse_stmt_assignment_field() {
     check_statement(
         "a.b = a.c * 3",
@@ -1266,14 +1301,9 @@ fn unfinished_attr() {
                   ParenLeft@7..8 "("
                   Ident@8..16 "fragment"
                   ParenRight@16..17 ")"
-              Attribute@17..17
-                Error@17..17
-              Error@17..18
-                BracketRight@17..18 "]"
+              BracketRight@17..18 "]"
 
-            error at 17..18: expected Ident, but found BracketRight
-            error at 17..18: expected Comma, AttrRight, Ident, or ParenLeft, but found BracketRight
-            error at 17..18: expected Comma or AttrRight"#]],
+            error at 17..18: expected BracketRight"#]],
     );
 }
 
@@ -1319,8 +1349,43 @@ fn attribute_list() {
                   Whitespace@49..50 " "
                   Ident@50..55 "ident"
                   ParenRight@55..56 ")"
-              AttrRight@56..58 "]]""#]],
+              BracketRight@56..57 "]"
+              BracketRight@57..58 "]""#]],
     )
+}
+
+#[test]
+fn attribute_list_single_close_keeps_the_item() {
+    check(
+        "[[stage(fragment)] fn main() {}",
+        expect![[r#"
+            SourceFile@0..31
+              Function@0..31
+                AttributeList@0..19
+                  AttrLeft@0..2 "[["
+                  Attribute@2..17
+                    Ident@2..7 "stage"
+                    AttributeParameters@7..17
+                      ParenLeft@7..8 "("
+                      Ident@8..16 "fragment"
+                      ParenRight@16..17 ")"
+                  BracketRight@17..18 "]"
+                  Whitespace@18..19 " "
+                  Error@19..19
+                Fn@19..21 "fn"
+                Whitespace@21..22 " "
+                Name@22..26
+                  Ident@22..26 "main"
+                ParamList@26..29
+                  ParenLeft@26..27 "("
+                  ParenRight@27..28 ")"
+                  Whitespace@28..29 " "
+                CompoundStatement@29..31
+                  BraceLeft@29..30 "{"
+                  BraceRight@30..31 "}"
+
+            error at 19..21: expected BracketRight, but found Fn"#]],
+    );
 }
 
 #[test]
@@ -1332,7 +1397,8 @@ fn attribute_list_recover() {
           AttrLeft@0..2 "[["
           Attribute@2..10
             Ident@2..10 "location"
-          AttrRight@10..12 "]]""#]],
+          BracketRight@10..11 "]"
+          BracketRight@11..12 "]""#]],
     )
 }
 
@@ -1357,7 +1423,8 @@ fn vert_main([[builtin(position)]] coord_in: vec4<f32>) -> [[location(0)]] vec4<
                       ParenLeft@8..9 "("
                       Ident@9..17 "fragment"
                       ParenRight@17..18 ")"
-                  AttrRight@18..20 "]]"
+                  BracketRight@18..19 "]"
+                  BracketRight@19..20 "]"
                   Whitespace@20..21 "\n"
                 Fn@21..23 "fn"
                 Whitespace@23..24 " "
@@ -1374,7 +1441,8 @@ fn vert_main([[builtin(position)]] coord_in: vec4<f32>) -> [[location(0)]] vec4<
                           ParenLeft@43..44 "("
                           Ident@44..52 "position"
                           ParenRight@52..53 ")"
-                      AttrRight@53..55 "]]"
+                      BracketRight@53..54 "]"
+                      BracketRight@54..55 "]"
                       Whitespace@55..56 " "
                     VariableIdentDecl@56..75
                       Binding@56..64
@@ -1403,7 +1471,8 @@ fn vert_main([[builtin(position)]] coord_in: vec4<f32>) -> [[location(0)]] vec4<
                         Literal@91..92
                           IntLiteral@91..92 "0"
                         ParenRight@92..93 ")"
-                    AttrRight@93..95 "]]"
+                    BracketRight@93..94 "]"
+                    BracketRight@94..95 "]"
                     Whitespace@95..96 " "
                   Vec4@96..106
                     Vec4@96..100 "vec4"
@@ -1467,7 +1536,8 @@ fn fn_recover_attr() {
               Param@8..12
                 AttributeList@8..12
                   AttrLeft@8..10 "[["
-                  AttrRight@10..12 "]]"
+                  BracketRight@10..11 "]"
+                  BracketRight@11..12 "]"
               ParenRight@12..13 ")"
               Whitespace@13..14 " "
             CompoundStatement@14..16
@@ -1984,7 +2054,8 @@ struct Test {
                   AttrLeft@1..3 "[["
                   Attribute@3..8
                     Ident@3..8 "block"
-                  AttrRight@8..10 "]]"
+                  BracketRight@8..9 "]"
+                  BracketRight@9..10 "]"
                   Whitespace@10..11 "\n"
                 Struct@11..17 "struct"
                 Whitespace@17..18 " "
@@ -2004,7 +2075,8 @@ struct Test {
                           Literal@40..41
                             IntLiteral@40..41 "0"
                           ParenRight@41..42 ")"
-                      AttrRight@42..44 "]]"
+                      BracketRight@42..43 "]"
+                      BracketRight@43..44 "]"
                       Whitespace@44..49 "\n    "
                     VariableIdentDecl@49..55
                       Binding@49..50
@@ -2025,7 +2097,8 @@ struct Test {
                           ParenLeft@70..71 "("
                           Ident@71..79 "position"
                           ParenRight@79..80 ")"
-                      AttrRight@80..82 "]]"
+                      BracketRight@80..81 "]"
+                      BracketRight@81..82 "]"
                       Whitespace@82..87 "\n    "
                     VariableIdentDecl@87..99
                       Binding@87..88
@@ -2173,7 +2246,8 @@ struct
                   AttrLeft@9..11 "[["
                   Attribute@11..16
                     Ident@11..16 "block"
-                  AttrRight@16..18 "]]"
+                  BracketRight@16..17 "]"
+                  BracketRight@17..18 "]"
                   Whitespace@18..19 "\n"
                 Struct@19..25 "struct"
                 Whitespace@25..26 "\n"
@@ -2237,7 +2311,8 @@ fn global_variable_decl_attrs() {
                       Literal@20..21
                         IntLiteral@20..21 "0"
                       ParenRight@21..22 ")"
-                  AttrRight@22..24 "]]"
+                  BracketRight@22..23 "]"
+                  BracketRight@23..24 "]"
                   Whitespace@24..25 " "
                 Var@25..28 "var"
                 VariableQualifier@28..49
@@ -2410,7 +2485,8 @@ struct PrimeIndices {
                   AttrLeft@1..3 "[["
                   Attribute@3..8
                     Ident@3..8 "block"
-                  AttrRight@8..10 "]]"
+                  BracketRight@8..9 "]"
+                  BracketRight@9..10 "]"
                   Whitespace@10..11 "\n"
                 Struct@11..17 "struct"
                 Whitespace@17..18 " "
@@ -2436,7 +2512,8 @@ struct PrimeIndices {
                             Literal@52..53
                               IntLiteral@52..53 "4"
                             ParenRight@53..54 ")"
-                        AttrRight@54..56 "]]"
+                        BracketRight@54..55 "]"
+                        BracketRight@55..56 "]"
                         Whitespace@56..57 " "
                       Array@57..67
                         Array@57..62 "array"

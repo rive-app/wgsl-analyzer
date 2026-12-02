@@ -276,6 +276,17 @@ fn list(
 ) {
     let m = parser.start();
     parser.expect(begin);
+    list_items(parser, end, separator, f);
+    parser.expect(end);
+    m.complete(parser, kind);
+}
+
+fn list_items(
+    parser: &mut Parser,
+    end: SyntaxKind,
+    separator: SyntaxKind,
+    f: impl Fn(&mut Parser),
+) {
     while !parser.at_or_end(end) {
         let location = parser.location();
         f(parser);
@@ -284,8 +295,6 @@ fn list(
         }
         parser.eat(separator);
     }
-    parser.expect(end);
-    m.complete(parser, kind);
 }
 
 fn list_multisep(
@@ -937,15 +946,18 @@ fn attribute_list_modern(p: &mut Parser) {
     m.complete(p, SyntaxKind::AttributeList);
 }
 
+// `]]` lexes as two tokens, since it also ends a nested index like `a[b[0]]`.
 fn attribute_list_legacy(p: &mut Parser) {
-    list(
-        p,
-        SyntaxKind::AttrLeft,
-        SyntaxKind::AttrRight,
-        SyntaxKind::Comma,
-        SyntaxKind::AttributeList,
-        attribute,
-    );
+    let m = p.start();
+    p.expect(SyntaxKind::AttrLeft);
+    list_items(p, SyntaxKind::BracketRight, SyntaxKind::Comma, attribute);
+    if p.eat(SyntaxKind::BracketRight) {
+        // A lone `]` leaves the token after it to the item it belongs to.
+        p.expect_no_bump(SyntaxKind::BracketRight);
+    } else {
+        p.error();
+    }
+    m.complete(p, SyntaxKind::AttributeList);
 }
 
 fn attribute(p: &mut Parser) {

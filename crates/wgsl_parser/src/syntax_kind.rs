@@ -331,8 +331,6 @@ pub enum SyntaxKind {
     Arrow,
     #[token("[[")]
     AttrLeft,
-    #[token("]]")]
-    AttrRight,
     #[token("@")]
     Attr,
     #[token("/")]
@@ -519,7 +517,18 @@ mod tests {
 
     #[test]
     fn lex_attr() {
-        check_lex("[[ ]]", expect![[r#"[AttrLeft, Whitespace, AttrRight]"#]]);
+        check_lex(
+            "[[ ]]",
+            expect![[r#"[AttrLeft, Whitespace, BracketRight, BracketRight]"#]],
+        );
+    }
+
+    #[test]
+    fn lex_nested_index() {
+        check_lex(
+            "a[b[0]]",
+            expect![[r#"[Ident, BracketLeft, Ident, BracketLeft, IntLiteral, BracketRight, BracketRight]"#]],
+        );
     }
 
     #[test]
